@@ -58,7 +58,9 @@ class AlternativeDisplay(QWidget):
             btn = SquareButton()
             btn.setRelSize(KEYCODE_BTN_RATIO)
             btn.setFitText(True)
-            if keycode.qmk_id.startswith("M") and keycode.qmk_id[1:].isdigit() and keycode.label != keycode.qmk_id:
+            described_macro = (keycode.qmk_id.startswith("M") and keycode.qmk_id[1:].isdigit()
+                               and keycode.label != keycode.qmk_id)
+            if described_macro or getattr(keycode, "expand_selector_button", False):
                 btn.setWordWrap(True)
                 btn.setTextWidthLimit(220)
             btn.setToolTip(Keycode.tooltip(keycode.qmk_id))

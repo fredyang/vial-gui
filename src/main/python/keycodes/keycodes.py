@@ -865,14 +865,15 @@ def create_user_keycodes():
 def create_custom_user_keycodes(custom_keycodes):
     KEYCODES_USER.clear()
     for x, c_keycode in enumerate(custom_keycodes):
-        KEYCODES_USER.append(
-            Keycode(
-                "USER{:02}".format(x),
-                c_keycode.get("shortName", "USER{:02}".format(x)),
-                c_keycode.get("title", "USER{:02}".format(x)),
-                alias=[c_keycode.get("name", "USER{:02}".format(x))]
-            )
+        qmk_id = "USER{:02}".format(x)
+        keycode = Keycode(
+            qmk_id,
+            c_keycode.get("name", c_keycode.get("shortName", qmk_id)),
+            c_keycode.get("title", qmk_id),
+            alias=[c_keycode.get("name", qmk_id)]
         )
+        keycode.expand_selector_button = True
+        KEYCODES_USER.append(keycode)
 
 
 def create_midi_keycodes(midiSettingLevel):

@@ -11,6 +11,7 @@ class SquareButton(QPushButton):
         self.scale = 1.2
         self.label = None
         self.word_wrap = False
+        self.fit_text = False
         self.text = ""
 
     def setRelSize(self, ratio):
@@ -21,9 +22,17 @@ class SquareButton(QPushButton):
         self.word_wrap = state
         self.setText(self.text)
 
+    def setFitText(self, state):
+        self.fit_text = state
+        self.updateGeometry()
+
     def sizeHint(self):
         size = int(round(self.fontMetrics().height() * self.scale))
-        return QSize(size, size)
+        width = size
+        if self.fit_text and self.text:
+            text_width = max(self.fontMetrics().horizontalAdvance(line) for line in self.text.split("\n"))
+            width = max(width, text_width + 12)
+        return QSize(width, size)
 
     # Override setText to facilitate automatic word wrapping
     def setText(self, text):
@@ -44,3 +53,4 @@ class SquareButton(QPushButton):
                 self.label.hide()
                 self.label.deleteLater()
             super().setText(text)
+        self.updateGeometry()

@@ -17,6 +17,38 @@ from util import init_logger
 
 window = None
 
+
+def _focused_clipboard_widget():
+    return QtWidgets.QApplication.focusWidget()
+
+
+def on_browser_clipboard_copy():
+    widget = _focused_clipboard_widget()
+    if widget is not None and hasattr(widget, "copy"):
+        widget.copy()
+
+
+def on_browser_clipboard_cut():
+    widget = _focused_clipboard_widget()
+    if widget is not None and hasattr(widget, "cut"):
+        widget.cut()
+
+
+def on_browser_clipboard_sync(text):
+    QtWidgets.QApplication.clipboard().setText(text)
+
+
+def on_browser_clipboard_paste(text):
+    on_browser_clipboard_sync(text)
+    widget = _focused_clipboard_widget()
+    if widget is not None and hasattr(widget, "paste"):
+        widget.paste()
+
+
+def on_qt_clipboard_changed():
+    import vialglue
+    vialglue.clipboard_write(QtWidgets.QApplication.clipboard().text())
+
 def show_exception_box(log_msg):
     if QtWidgets.QApplication.instance() is not None:
         global errorbox
@@ -66,6 +98,7 @@ def main(app):
     with open(app.get_resource("build_settings.json"), "r") as inf:
         app.build_settings = json.loads(inf.read())
     qt_exception_hook = UncaughtHook()
+    app.clipboard().dataChanged.connect(on_qt_clipboard_changed)
 
     # Not sure of the best way to do this.
     global window

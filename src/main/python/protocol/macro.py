@@ -1,3 +1,4 @@
+import json
 import struct
 
 from keycodes.keycodes import Keycode
@@ -9,6 +10,9 @@ from protocol.constants import CMD_VIA_MACRO_GET_COUNT, CMD_VIA_MACRO_GET_BUFFER
     CMD_VIA_MACRO_SET_BUFFER, BUFFER_FETCH_CHUNK, VIAL_PROTOCOL_ADVANCED_MACROS
 from unlocker import Unlocker
 from util import chunks
+
+
+MACRO_DESCRIPTION_MAGIC = b"VIALMD1"
 
 
 def macro_deserialize_v1(data):
@@ -146,19 +150,14 @@ class ProtocolMacro(BaseProtocol):
 
     def reload_macros_late(self):
         """ Load actual keycodes """
-        self.macro = b""
+        storage = b""
         if self.macro_memory:
             # now retrieve the entire buffer, MACRO_CHUNK bytes at a time, as that is what fits into a packet
             for x in range(0, self.macro_memory, BUFFER_FETCH_CHUNK):
                 sz = min(BUFFER_FETCH_CHUNK, self.macro_memory - x)
                 data = self.usb_send(self.dev, struct.pack(">BHB", CMD_VIA_MACRO_GET_BUFFER, x, sz), retries=20)
-                self.macro += data[4:4 + sz]
-                if self.macro.count(b"\x00") > self.macro_count:
-                    break
-            # macros are stored as NUL-separated strings, so let's clean up the buffer
-            # ensuring we only get macro_count strings after we split by NUL
-            macros = self.macro.split(b"\x00") + [b""] * self.macro_count
-            self.macro = b"\x00".join(macros[:self.macro_count]) + b"\x00"
+                storage += data[4:4 + sz]
+        self.macro, self.macro_descriptions = self.macro_storage_deserialize(storage)
 
     def reload_macros(self):
         """ Loads macro information from the keyboard """
@@ -166,14 +165,57 @@ class ProtocolMacro(BaseProtocol):
         self.reload_macros_late()
 
     def set_macro(self, data):
-        if len(data) > self.macro_memory:
-            raise RuntimeError("the macro is too big: got {} max {}".format(len(data), self.macro_memory))
+        storage = self.macro_storage_serialize(data, self.macro_descriptions)
+        if len(storage) > self.macro_memory:
+            raise RuntimeError("the macro is too big: got {} max {}".format(len(storage), self.macro_memory))
 
-        for x, chunk in enumerate(chunks(data, BUFFER_FETCH_CHUNK)):
+        # Clear the first byte after the new payload so a removed or shortened
+        # metadata trailer cannot be rediscovered after reconnecting.
+        write_data = storage + b"\x00" if len(storage) < self.macro_memory else storage
+        for x, chunk in enumerate(chunks(write_data, BUFFER_FETCH_CHUNK)):
             off = x * BUFFER_FETCH_CHUNK
             self.usb_send(self.dev, struct.pack(">BHB", CMD_VIA_MACRO_SET_BUFFER, off, len(chunk)) + chunk,
                           retries=20)
         self.macro = data
+
+    def macro_storage_serialize(self, macro, descriptions):
+        descriptions = {
+            str(index): description
+            for index, description in descriptions.items()
+            if 0 <= index < self.macro_count and description
+        }
+        if not descriptions:
+            return macro
+        encoded = json.dumps(descriptions, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        return macro + MACRO_DESCRIPTION_MAGIC + struct.pack(">H", len(encoded)) + encoded
+
+    def macro_storage_deserialize(self, storage):
+        # The first macro_count NUL-terminated records are the standard QMK
+        # macro data. Optional Vial metadata follows them and is ignored by
+        # firmware macro execution.
+        parts = storage.split(b"\x00", self.macro_count)
+        macros = parts[:self.macro_count]
+        macros += [b""] * (self.macro_count - len(macros))
+        macro = b"\x00".join(macros) + b"\x00"
+        trailer = parts[self.macro_count] if len(parts) > self.macro_count else b""
+        descriptions = {}
+        header_size = len(MACRO_DESCRIPTION_MAGIC) + 2
+        if trailer.startswith(MACRO_DESCRIPTION_MAGIC) and len(trailer) >= header_size:
+            size = struct.unpack(">H", trailer[len(MACRO_DESCRIPTION_MAGIC):header_size])[0]
+            payload = trailer[header_size:header_size + size]
+            try:
+                saved = json.loads(payload.decode("utf-8"))
+            except (UnicodeDecodeError, ValueError):
+                saved = {}
+            if isinstance(saved, dict):
+                for index, description in saved.items():
+                    try:
+                        index = int(index)
+                    except (TypeError, ValueError):
+                        continue
+                    if 0 <= index < self.macro_count and isinstance(description, str) and description.strip():
+                        descriptions[index] = description.strip()
+        return macro, descriptions
 
     def save_macro(self):
         macros = self.macros_deserialize(self.macro)

@@ -49,6 +49,7 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         # UI-only annotations loaded from/saved to .vil files. These are keyed
         # by (layer, row, col) or (layer, encoder index, direction).
         self.key_descriptions = {"matrix": {}, "encoder": {}}
+        self.macro_descriptions = {}
         self.rows = self.cols = self.layers = 0
         self.layout_labels = None
         self.layout_options = -1
@@ -80,6 +81,7 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.layout = dict()
         self.encoder_layout = dict()
         self.key_descriptions = {"matrix": {}, "encoder": {}}
+        self.macro_descriptions = {}
 
         self.reload_layout(sideload_json)
         self.reload_layers()
@@ -423,6 +425,14 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         if descriptions:
             data["key_descriptions"] = descriptions
 
+        macro_descriptions = {
+            str(index): description
+            for index, description in self.macro_descriptions.items()
+            if 0 <= index < self.macro_count and description
+        }
+        if macro_descriptions:
+            data["macro_descriptions"] = macro_descriptions
+
         return json.dumps(data).encode("utf-8")
 
     def restore_layout(self, data):
@@ -446,6 +456,18 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                         descriptions[kind][position] = description.strip()
         self.key_descriptions = descriptions
 
+        previous_macro_descriptions = self.macro_descriptions
+        self.macro_descriptions = {}
+        saved_macro_descriptions = data.get("macro_descriptions", {})
+        if isinstance(saved_macro_descriptions, dict):
+            for index, description in saved_macro_descriptions.items():
+                try:
+                    index = int(index)
+                except (TypeError, ValueError):
+                    continue
+                if 0 <= index < self.macro_count and isinstance(description, str) and description.strip():
+                    self.macro_descriptions[index] = description.strip()
+
         # restore keymap
         for l, layer in enumerate(data["layout"]):
             for r, row in enumerate(layer):
@@ -460,7 +482,11 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
                 self.set_encoder(l, e, 1, Keycode.serialize(Keycode.deserialize(encoder[1])))
 
         self.set_layout_options(data["layout_options"])
+        previous_macro = self.macro
         self.restore_macros(data.get("macro"))
+        if self.macro_descriptions != previous_macro_descriptions and self.macro == previous_macro:
+            Unlocker.unlock(self)
+            self.set_macro(self.macro)
 
         self.restore_tap_dance(data.get("tap_dance", []))
         self.restore_combo(data.get("combo", []))

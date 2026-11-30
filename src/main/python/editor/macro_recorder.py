@@ -77,6 +77,9 @@ class MacroRecorder(BasicEditor):
             tab.changed.connect(self.on_change)
             tab.record.connect(self.on_record)
             tab.record_stop.connect(self.on_tab_stop)
+            tab.description_changed.connect(
+                lambda description, index=x: self.on_description_changed(index, description)
+            )
             self.macro_tabs.append(tab)
             w = QWidget()
             w.setLayout(tab)
@@ -87,11 +90,22 @@ class MacroRecorder(BasicEditor):
             self.tabs.removeTab(0)
         for x, w in enumerate(self.macro_tab_w[:self.keyboard.macro_count]):
             self.tabs.addTab(w, "")
+            self.macro_tabs[x].set_description(self.keyboard.macro_descriptions.get(x, ""))
 
         # deserialize macros that came from keyboard
         self.deserialize(self.keyboard.macro)
 
         self.on_change()
+
+    def on_description_changed(self, index, description):
+        self.on_change()
+
+    def descriptions(self):
+        return {
+            index: tab.description()
+            for index, tab in enumerate(self.macro_tabs[:self.keyboard.macro_count])
+            if tab.description()
+        }
 
     def update_tab_titles(self):
         macros = self.keyboard.macro.split(b"\x00")
@@ -149,9 +163,14 @@ class MacroRecorder(BasicEditor):
             return
 
         data = self.serialize()
-        memory = len(data)
-        self.lbl_memory.setText("Memory used by macros: {}/{}".format(memory, self.keyboard.macro_memory))
-        self.btn_save.setEnabled(data != self.keyboard.macro and memory <= self.keyboard.macro_memory)
+        descriptions = self.descriptions()
+        storage = self.keyboard.macro_storage_serialize(data, descriptions)
+        memory = len(storage)
+        changed = data != self.keyboard.macro or descriptions != self.keyboard.macro_descriptions
+        self.lbl_memory.setText("Memory used by macros and descriptions: {}/{}".format(
+            memory, self.keyboard.macro_memory
+        ))
+        self.btn_save.setEnabled(changed and memory <= self.keyboard.macro_memory)
         self.lbl_memory.setStyleSheet("QLabel { color: red; }" if memory > self.keyboard.macro_memory else "")
         self.update_tab_titles()
 
@@ -172,10 +191,13 @@ class MacroRecorder(BasicEditor):
 
     def on_revert(self):
         self.keyboard.reload_macros()
+        for index, tab in enumerate(self.macro_tabs[:self.keyboard.macro_count]):
+            tab.set_description(self.keyboard.macro_descriptions.get(index, ""))
         self.deserialize(self.keyboard.macro)
         self.on_change()
 
     def on_save(self):
         Unlocker.unlock(self.device.keyboard)
+        self.keyboard.macro_descriptions = self.descriptions()
         self.keyboard.set_macro(self.serialize())
         self.on_change()

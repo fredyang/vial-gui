@@ -16,6 +16,18 @@ CMB_TOG = Keycode.find_by_qmk_id("CMB_TOG")
 
 class TestMacro(unittest.TestCase):
 
+    def test_macro_description_storage(self):
+        kb = DummyKeyboard(None)
+        kb.macro_count = 2
+        macro = b"first\x00second\x00"
+        descriptions = {0: "First line\nSecond line", 1: "Unicode: café"}
+
+        storage = kb.macro_storage_serialize(macro, descriptions)
+        restored_macro, restored_descriptions = kb.macro_storage_deserialize(storage)
+
+        self.assertEqual(restored_macro, macro)
+        self.assertEqual(restored_descriptions, descriptions)
+
     def test_remove_repeats(self):
         self.assertEqual(remove_repeats([KeyDown(KC_A), KeyDown(KC_A)]), [KeyDown(KC_A)])
         self.assertEqual(remove_repeats([KeyDown(KC_A), KeyDown(KC_B), KeyDown(KC_B), KeyDown(KC_C), KeyDown(KC_C)]),

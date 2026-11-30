@@ -3,7 +3,7 @@ import json
 
 from PyQt5.QtCore import Qt, pyqtSignal
 from PyQt5.QtWidgets import QPushButton, QGridLayout, QHBoxLayout, QToolButton, QVBoxLayout, \
-    QWidget, QMenu, QScrollArea, QFrame
+    QWidget, QMenu, QScrollArea, QFrame, QLabel, QPlainTextEdit
 
 from keycodes.keycodes import Keycode
 from macro.macro_action import ActionTap
@@ -20,6 +20,7 @@ class MacroTab(QVBoxLayout):
     changed = pyqtSignal()
     record = pyqtSignal(object, bool)
     record_stop = pyqtSignal()
+    description_changed = pyqtSignal(str)
 
     def __init__(self, parent, enable_recorder):
         super().__init__()
@@ -29,6 +30,13 @@ class MacroTab(QVBoxLayout):
         self.lines = []
 
         self.container = QGridLayout()
+
+        self.lbl_description = QLabel(tr("MacroRecorder", "Description:"))
+        self.txt_description = QPlainTextEdit()
+        self.txt_description.setMaximumHeight(90)
+        self.txt_description.textChanged.connect(
+            lambda: self.description_changed.emit(self.description())
+        )
 
         menu_record = QMenu()
         menu_record.addAction(tr("MacroRecorder", "Append to current"))\
@@ -72,10 +80,20 @@ class MacroTab(QVBoxLayout):
         vbox.addLayout(self.container)
         vbox.addStretch()
 
+        self.addWidget(self.lbl_description)
+        self.addWidget(self.txt_description)
         self.addWidget(make_scrollable(vbox))
         self.addLayout(layout_buttons)
 
         self.dlg_textbox = None
+
+    def description(self):
+        return self.txt_description.toPlainText().strip()
+
+    def set_description(self, description):
+        self.txt_description.blockSignals(True)
+        self.txt_description.setPlainText(description)
+        self.txt_description.blockSignals(False)
 
     def add_action(self, act):
         if self.parent.keyboard.vial_protocol < VIAL_PROTOCOL_EXT_MACROS:

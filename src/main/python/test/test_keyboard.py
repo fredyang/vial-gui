@@ -203,6 +203,23 @@ class TestKeyboard(unittest.TestCase):
         )
         dev.finish()
 
+    def test_macro_descriptions_save_restore(self):
+        """Tests optional descriptions for macro slots in saved layouts."""
+
+        kb, dev = self.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        kb.macro_count = 16
+        kb.macro_descriptions[0] = "Capture a selected area in macOS"
+        data = kb.save_layout()
+        saved = json.loads(data.decode("utf-8"))
+        self.assertEqual(saved["macro_descriptions"]["0"], "Capture a selected area in macOS")
+        dev.finish()
+
+        kb, dev = self.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        kb.macro_count = 16
+        kb.restore_layout(data)
+        self.assertEqual(kb.macro_descriptions[0], "Capture a selected area in macOS")
+        dev.finish()
+
     def test_encoder_simple(self):
         """ Tests that we try to retrieve encoder layout """
 

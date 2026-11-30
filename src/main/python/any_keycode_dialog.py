@@ -47,7 +47,11 @@ class AnyKeycodeDialog(QDialog):
             self.lbl_computed.setText(tr("AnyKeycodeDialog", "Invalid input: {}").format(err))
         elif isinstance(value, int):
             self.value = Keycode.serialize(value)
-            self.lbl_computed.setText(tr("AnyKeycodeDialog", "Computed value: 0x{:X}").format(value))
+            computed = tr("AnyKeycodeDialog", "Computed value: 0x{:X}").format(value)
+            description = Keycode.tooltip(self.value)
+            if description:
+                computed += "\n" + description
+            self.lbl_computed.setText(computed)
         else:
             self.value = ""
             self.lbl_computed.setText(tr("AnyKeycodeDialog", "Invalid input"))

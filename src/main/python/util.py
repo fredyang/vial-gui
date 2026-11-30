@@ -221,6 +221,14 @@ class KeycodeDisplay:
             client.on_keymap_override()
 
     @classmethod
+    def refresh_clients(cls):
+        for client in cls.clients:
+            if hasattr(client, "recreate_keycode_buttons"):
+                client.recreate_keycode_buttons()
+            else:
+                client.on_keymap_override()
+
+    @classmethod
     def notify_keymap_override(cls, client):
         cls.clients.append(client)
         client.on_keymap_override()

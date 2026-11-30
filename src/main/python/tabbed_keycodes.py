@@ -58,6 +58,9 @@ class AlternativeDisplay(QWidget):
             btn = SquareButton()
             btn.setRelSize(KEYCODE_BTN_RATIO)
             btn.setFitText(True)
+            if keycode.qmk_id.startswith("M") and keycode.qmk_id[1:].isdigit() and keycode.label != keycode.qmk_id:
+                btn.setWordWrap(True)
+                btn.setTextWidthLimit(220)
             btn.setToolTip(Keycode.tooltip(keycode.qmk_id))
             btn.clicked.connect(lambda st, k=keycode: self.keycode_changed.emit(k.qmk_id))
             btn.keycode = keycode

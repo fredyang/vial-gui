@@ -9,8 +9,9 @@ from macro.macro_action_ui import ui_action
 from macro.macro_key import KeyString, KeyDown, KeyUp, KeyTap
 from macro.macro_optimizer import macro_optimize
 from macro.macro_tab import MacroTab
+from keycodes.keycodes import update_macro_keycode_labels
 from unlocker import Unlocker
-from util import tr
+from util import tr, KeycodeDisplay
 from vial_device import VialKeyboard
 from widgets.tab_widget_keycodes import TabWidgetWithKeycodes
 
@@ -47,6 +48,8 @@ class MacroRecorder(BasicEditor):
         self.recording_append = False
 
         self.tabs = TabWidgetWithKeycodes()
+        self.tabs.setMovable(True)
+        self.tabs.tabBar().tabMoved.connect(self.on_tab_moved)
 
         self.lbl_memory = QLabel()
 
@@ -77,9 +80,7 @@ class MacroRecorder(BasicEditor):
             tab.changed.connect(self.on_change)
             tab.record.connect(self.on_record)
             tab.record_stop.connect(self.on_tab_stop)
-            tab.description_changed.connect(
-                lambda description, index=x: self.on_description_changed(index, description)
-            )
+            tab.description_changed.connect(self.on_description_changed)
             self.macro_tabs.append(tab)
             w = QWidget()
             w.setLayout(tab)
@@ -97,7 +98,17 @@ class MacroRecorder(BasicEditor):
 
         self.on_change()
 
-    def on_description_changed(self, index, description):
+    def on_description_changed(self, description):
+        self.on_change()
+
+    def on_tab_moved(self, source, destination):
+        if self.suppress_change or source == destination:
+            return
+
+        tab = self.macro_tabs.pop(source)
+        self.macro_tabs.insert(destination, tab)
+        widget = self.macro_tab_w.pop(source)
+        self.macro_tab_w.insert(destination, widget)
         self.on_change()
 
     def descriptions(self):
@@ -200,4 +211,6 @@ class MacroRecorder(BasicEditor):
         Unlocker.unlock(self.device.keyboard)
         self.keyboard.macro_descriptions = self.descriptions()
         self.keyboard.set_macro(self.serialize())
+        update_macro_keycode_labels(self.keyboard)
+        KeycodeDisplay.refresh_clients()
         self.on_change()

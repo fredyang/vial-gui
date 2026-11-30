@@ -937,7 +937,8 @@ def recreate_keyboard_keycodes(keyboard):
     KEYCODES_MACRO.clear()
     for x in range(keyboard.macro_count):
         lbl = "M{}".format(x)
-        KEYCODES_MACRO.append(Keycode(lbl, lbl))
+        description = keyboard.macro_descriptions.get(x, "")
+        KEYCODES_MACRO.append(Keycode(lbl, description or lbl, description or None))
 
     for x, kc in enumerate(KEYCODES_MACRO_BASE):
         KEYCODES_MACRO.append(kc)
@@ -960,6 +961,13 @@ def recreate_keyboard_keycodes(keyboard):
     # Hide keycodes where .requires_feature isn't supported by the keyboard.
     for kc in KEYCODES:
         kc.hidden = not kc.is_supported_by(keyboard)
+
+
+def update_macro_keycode_labels(keyboard):
+    for index, keycode in enumerate(KEYCODES_MACRO[:keyboard.macro_count]):
+        description = keyboard.macro_descriptions.get(index, "")
+        keycode.label = description or "M{}".format(index)
+        keycode.tooltip = description or None
 
 
 recreate_keycodes()

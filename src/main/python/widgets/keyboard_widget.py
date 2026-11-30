@@ -1,4 +1,5 @@
 from collections import defaultdict
+import sys
 
 from PyQt5.QtGui import QPainter, QColor, QPainterPath, QTransform, QBrush, QPolygonF, QPalette
 from PyQt5.QtWidgets import QWidget, QToolTip, QApplication
@@ -277,6 +278,7 @@ class KeyboardWidget(QWidget):
         self.width = self.height = 0
         self.active_key = None
         self.active_mask = False
+        self.hovered_key = None
 
     def set_keys(self, keys, encoders):
         self.common_widgets = []
@@ -470,7 +472,40 @@ class KeyboardWidget(QWidget):
 
             qp.restore()
 
+        if sys.platform == "emscripten" and self.hovered_key is not None and self.hovered_key.tooltip:
+            self.paint_hover_tooltip(qp, self.hovered_key.tooltip)
+
         qp.end()
+
+    def paint_hover_tooltip(self, qp, text):
+        padding_x = 6
+        padding_y = 4
+        offset = 12
+        metrics = qp.fontMetrics()
+        tooltip_rect = QRect(
+            self.hover_pos.x() + offset,
+            self.hover_pos.y() + offset,
+            metrics.horizontalAdvance(text) + 2 * padding_x,
+            metrics.height() + 2 * padding_y,
+        )
+
+        if tooltip_rect.right() > self.width:
+            tooltip_rect.moveRight(self.hover_pos.x() - offset)
+        if tooltip_rect.bottom() > self.height:
+            tooltip_rect.moveBottom(self.hover_pos.y() - offset)
+        if tooltip_rect.left() < 0:
+            tooltip_rect.moveLeft(0)
+        if tooltip_rect.top() < 0:
+            tooltip_rect.moveTop(0)
+
+        qp.setPen(QApplication.palette().color(QPalette.ToolTipText))
+        qp.setBrush(QApplication.palette().color(QPalette.ToolTipBase))
+        qp.drawRoundedRect(tooltip_rect, 3, 3)
+        qp.drawText(
+            tooltip_rect.adjusted(padding_x, padding_y, -padding_x, -padding_y),
+            Qt.AlignLeft | Qt.AlignVCenter,
+            text,
+        )
 
     def minimumSizeHint(self):
         return QSize(self.width, self.height)
@@ -496,6 +531,25 @@ class KeyboardWidget(QWidget):
         else:
             self.deselected.emit()
         self.update()
+
+    def mouseMoveEvent(self, ev):
+        key = self.hit_test(ev.pos())[0] if self.enabled else None
+        self.hover_pos = ev.pos()
+        if key is not self.hovered_key:
+            self.hovered_key = key
+            if sys.platform == "emscripten":
+                self.update()
+        super().mouseMoveEvent(ev)
+
+    def leaveEvent(self, ev):
+        self.clear_hover_tooltip()
+        super().leaveEvent(ev)
+
+    def clear_hover_tooltip(self):
+        self.hovered_key = None
+        QToolTip.hideText()
+        if sys.platform == "emscripten":
+            self.update()
 
     def resizeEvent(self, ev):
         if self.isEnabled():
@@ -531,6 +585,7 @@ class KeyboardWidget(QWidget):
         elif ev.type() == QEvent.LayoutRequest:
             self.update_layout()
         elif ev.type() == QEvent.MouseButtonDblClick and self.active_key:
+            self.clear_hover_tooltip()
             self.anykey.emit()
         return super().event(ev)
 

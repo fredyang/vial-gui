@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
+from PyQt5.QtCore import QTimer, Qt
 from PyQt5.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout, QLineEdit, QLabel
 
 from keycodes.keycodes import Keycode
@@ -57,3 +58,13 @@ class AnyKeycodeDialog(QDialog):
             self.lbl_computed.setText(tr("AnyKeycodeDialog", "Invalid input"))
 
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(self.value != "")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        QTimer.singleShot(0, self.activate_entry)
+
+    def activate_entry(self):
+        self.raise_()
+        self.activateWindow()
+        self.txt_entry.setFocus(Qt.ActiveWindowFocusReason)
+        self.txt_entry.selectAll()

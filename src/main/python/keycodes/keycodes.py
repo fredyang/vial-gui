@@ -585,6 +585,8 @@ KEYCODES_MEDIA = [
     K("KC_WFAV", "Browser\nFav.", "Browser Favorites (Windows)", alias=["KC_WWW_FAVORITES"]),
     K("KC_BRIU", "Bright.\nUp", "Increase the brightness of screen (Laptop)", alias=["KC_BRIGHTNESS_UP"]),
     K("KC_BRID", "Bright.\nDown", "Decrease the brightness of screen (Laptop)", alias=["KC_BRIGHTNESS_DOWN"]),
+    K("KC_MCTL", "Mission\nControl", "Mission Control in macOS", alias=["KC_MISSION_CONTROL"]),
+    K("KC_LPAD", "Launchpad", "Launchpad in macOS", alias=["KC_LAUNCHPAD"]),
 
     K("KC_MPRV", "Media\nPrev", "Previous Track", alias=["KC_MEDIA_PREV_TRACK"]),
     K("KC_MNXT", "Media\nNext", "Next Track", alias=["KC_MEDIA_NEXT_TRACK"]),

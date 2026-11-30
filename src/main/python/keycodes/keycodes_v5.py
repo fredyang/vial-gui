@@ -373,6 +373,8 @@ class keycodes_v5:
         "KC_WFAV": 186,
         "KC_BRIU": 189,
         "KC_BRID": 190,
+        "KC_MCTL": 193,
+        "KC_LPAD": 194,
         "KC_MPRV": 172,
         "KC_MNXT": 171,
         "KC_MUTE": 168,

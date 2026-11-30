@@ -490,7 +490,7 @@ class KeyboardWidget(QWidget):
         available_width = max(1, self.width - 2 * (offset + padding_x))
         natural_width = max(metrics.horizontalAdvance(line) for line in text.split("\n"))
         content_width = min(natural_width, available_width)
-        text_flags = Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap | Qt.TextWrapAnywhere
+        text_flags = Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap
         text_rect = metrics.boundingRect(QRect(0, 0, content_width, 10000), text_flags, text)
         tooltip_rect = QRect(
             self.hover_pos.x() + offset,

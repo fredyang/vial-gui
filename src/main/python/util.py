@@ -186,11 +186,14 @@ class KeycodeDisplay:
         return key is not None and key.qmk_id in cls.keymap_override
 
     @classmethod
-    def display_keycode(cls, widget, code, description=""):
+    def display_keycode(cls, widget, code, description="", tooltip_override=None):
         text = cls.get_label(code)
-        tooltip = Keycode.tooltip(code)
-        if description:
-            tooltip = "{}\n{}".format(tooltip, description) if tooltip else description
+        if tooltip_override is None:
+            tooltip = Keycode.tooltip(code)
+            if description:
+                tooltip = "{}\n{}".format(tooltip, description) if tooltip else description
+        else:
+            tooltip = tooltip_override
         mask = Keycode.is_mask(code)
         mask_text = ""
         inner = Keycode.find_inner_keycode(code)

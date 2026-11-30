@@ -203,7 +203,15 @@ class KeymapEditor(BasicEditor):
 
         for widget in self.container.widgets:
             code = self.code_for_widget(widget)
-            KeycodeDisplay.display_keycode(widget, code, self.description_for_widget(widget))
+            macro_description = None
+            if code.startswith("M") and code[1:].isdigit():
+                macro_description = self.keyboard.macro_descriptions.get(int(code[1:])) or None
+            KeycodeDisplay.display_keycode(
+                widget,
+                code,
+                self.description_for_widget(widget),
+                tooltip_override=macro_description,
+            )
         self.container.update()
         self.container.updateGeometry()
 
@@ -277,3 +285,7 @@ class KeymapEditor(BasicEditor):
 
     def on_keymap_override(self):
         self.refresh_layer_display()
+
+    def activate(self):
+        if self.keyboard is not None:
+            self.refresh_layer_display()

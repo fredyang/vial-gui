@@ -12,7 +12,6 @@ from macro.macro_line import MacroLine
 from protocol.constants import VIAL_PROTOCOL_EXT_MACROS
 from tabbed_keycodes import keycode_filter_masked
 from util import tr, make_scrollable
-from textbox_window import TextboxWindow
 
 
 class MacroTab(QVBoxLayout):
@@ -28,6 +27,7 @@ class MacroTab(QVBoxLayout):
         self.parent = parent
 
         self.lines = []
+        self.applying_source = False
 
         self.container = QGridLayout()
 
@@ -63,29 +63,45 @@ class MacroTab(QVBoxLayout):
         self.btn_tap_enter.setToolButtonStyle(Qt.ToolButtonTextOnly)
         self.btn_tap_enter.clicked.connect(self.on_tap_enter)
 
-        self.btn_text_window = QToolButton()
-        self.btn_text_window.setText(tr("MacroRecorder", "Open Text Editor..."))
-        self.btn_text_window.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        self.btn_text_window.clicked.connect(self.on_text_window)
+        self.lbl_source = QLabel(tr("MacroRecorder", "Macro source (JSON):"))
+        self.txt_source = QPlainTextEdit()
+        self.txt_source.setMaximumHeight(150)
+        self.txt_source.textChanged.connect(self.on_source_edited)
+
+        self.lbl_source_error = QLabel()
+        self.lbl_source_error.setStyleSheet("QLabel { color: red; }")
+
+        self.btn_apply_source = QToolButton()
+        self.btn_apply_source.setText(tr("MacroRecorder", "Apply"))
+        self.btn_apply_source.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.btn_apply_source.clicked.connect(self.on_apply_source)
+
+        source_buttons = QHBoxLayout()
+        source_buttons.addWidget(self.btn_apply_source)
+        source_buttons.addWidget(self.lbl_source_error)
+        source_buttons.addStretch()
 
         layout_buttons = QHBoxLayout()
-        layout_buttons.addWidget(self.btn_text_window)
-        layout_buttons.addStretch()
         layout_buttons.addWidget(self.btn_add)
         layout_buttons.addWidget(self.btn_tap_enter)
         layout_buttons.addWidget(self.btn_record)
         layout_buttons.addWidget(self.btn_record_stop)
+        layout_buttons.addStretch()
 
         vbox = QVBoxLayout()
         vbox.addLayout(self.container)
+        vbox.addSpacing(8)
+        vbox.addLayout(layout_buttons)
         vbox.addStretch()
 
         self.addWidget(self.lbl_description)
         self.addWidget(self.txt_description)
         self.addWidget(make_scrollable(vbox))
-        self.addLayout(layout_buttons)
+        self.addWidget(self.lbl_source)
+        self.addWidget(self.txt_source)
+        self.addLayout(source_buttons)
 
-        self.dlg_textbox = None
+        self.refresh_source()
 
     def description(self):
         return self.txt_description.toPlainText().strip()
@@ -102,7 +118,7 @@ class MacroTab(QVBoxLayout):
         line.changed.connect(self.on_change)
         self.lines.append(line)
         line.insert(len(self.lines) - 1)
-        self.changed.emit()
+        self.on_change()
 
     def on_add(self):
         self.add_action(ActionTextUI(self.container))
@@ -117,7 +133,7 @@ class MacroTab(QVBoxLayout):
             line.remove()
         for x, line in enumerate(self.lines):
             line.insert(x)
-        self.changed.emit()
+        self.on_change()
 
     def clear(self):
         for line in self.lines[:]:
@@ -135,40 +151,49 @@ class MacroTab(QVBoxLayout):
         self.lines[index], self.lines[other] = self.lines[other], self.lines[index]
         self.lines[index].insert(index)
         self.lines[other].insert(other)
+        self.on_change()
+
+    def refresh_source(self):
+        macro_text = json.dumps([act.save() for act in self.actions()], indent=2)
+        self.txt_source.blockSignals(True)
+        self.txt_source.setPlainText(macro_text)
+        self.txt_source.blockSignals(False)
+        self.btn_apply_source.setEnabled(False)
+        self.lbl_source_error.clear()
+
+    def on_source_edited(self):
+        self.btn_apply_source.setEnabled(True)
+        self.lbl_source_error.clear()
+
+    def on_apply_source(self):
+        try:
+            macro_load = json.loads(self.txt_source.toPlainText() or "[]")
+            if not isinstance(macro_load, list):
+                raise ValueError(tr("MacroRecorder", "Macro source must be a JSON array"))
+
+            actions = []
+            for act in macro_load:
+                if not isinstance(act, list) or not act or act[0] not in tag_to_action:
+                    raise ValueError(tr("MacroRecorder", "Unknown or malformed macro action"))
+                obj = tag_to_action[act[0]]()
+                obj.restore(act)
+                actions.append(obj)
+        except (TypeError, ValueError, IndexError, KeyError, RuntimeError) as error:
+            self.lbl_source_error.setText(str(error))
+            return
+
+        self.applying_source = True
+        self.clear()
+        for obj in actions:
+            self.add_action(ui_action[type(obj)](self.container, obj))
+        self.applying_source = False
+        self.refresh_source()
         self.changed.emit()
 
-    def on_text_window(self):
-        # serialize all actions in this tab to a json
-        macro_text = json.dumps([act.save() for act in self.actions()])
-
-        self.dlg_textbox = TextboxWindow(macro_text, "vim", "Vial macro")
-        self.dlg_textbox.setModal(True)
-        self.dlg_textbox.finished.connect(self.on_dlg_finished)
-        self.dlg_textbox.show()
-
-    def on_dlg_finished(self, res):
-        if res > 0:
-            macro_text = self.dlg_textbox.getText()
-            if len(macro_text) < 6:
-                macro_text = "[]"
-            macro_load = json.loads(macro_text)
-
-            # ensure a list exists
-            if not isinstance(macro_load, list):
-                return
-
-            # clear the actions from this tab
-            self.clear()
-
-            # add each action from the json to this tab
-            for act in macro_load:
-                if act[0] in tag_to_action:
-                    obj = tag_to_action[act[0]]()
-                    actionUI = ui_action[type(obj)]
-                    obj.restore(act)
-                    self.add_action(actionUI(self.container, obj))
-
     def on_change(self):
+        if self.applying_source:
+            return
+        self.refresh_source()
         self.changed.emit()
 
     def on_tap_enter(self):
@@ -178,14 +203,16 @@ class MacroTab(QVBoxLayout):
         self.btn_record.hide()
         self.btn_add.hide()
         self.btn_tap_enter.hide()
-        self.btn_text_window.hide()
+        self.txt_source.setEnabled(False)
+        self.btn_apply_source.setEnabled(False)
         self.btn_record_stop.show()
 
     def post_record(self):
         self.btn_record.show()
         self.btn_add.show()
         self.btn_tap_enter.show()
-        self.btn_text_window.show()
+        self.txt_source.setEnabled(True)
+        self.refresh_source()
         self.btn_record_stop.hide()
 
     def actions(self):

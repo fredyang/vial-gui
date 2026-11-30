@@ -46,6 +46,9 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.encoder_count = 0
         self.layout = dict()
         self.encoder_layout = dict()
+        # UI-only annotations loaded from/saved to .vil files. These are keyed
+        # by (layer, row, col) or (layer, encoder index, direction).
+        self.key_descriptions = {"matrix": {}, "encoder": {}}
         self.rows = self.cols = self.layers = 0
         self.layout_labels = None
         self.layout_options = -1
@@ -76,6 +79,7 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         self.encoderpos = OrderedDict()
         self.layout = dict()
         self.encoder_layout = dict()
+        self.key_descriptions = {"matrix": {}, "encoder": {}}
 
         self.reload_layout(sideload_json)
         self.reload_layers()
@@ -407,12 +411,40 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
         data["alt_repeat_key"] = self.save_alt_repeat_key()
         data["settings"] = self.settings
 
+        descriptions = {}
+        for kind in ("matrix", "encoder"):
+            values = {
+                ",".join(str(value) for value in position): description
+                for position, description in self.key_descriptions[kind].items()
+                if description
+            }
+            if values:
+                descriptions[kind] = values
+        if descriptions:
+            data["key_descriptions"] = descriptions
+
         return json.dumps(data).encode("utf-8")
 
     def restore_layout(self, data):
         """ Restores saved layout """
 
         data = json.loads(data.decode("utf-8"))
+
+        descriptions = {"matrix": {}, "encoder": {}}
+        saved_descriptions = data.get("key_descriptions", {})
+        if isinstance(saved_descriptions, dict):
+            for kind in descriptions:
+                values = saved_descriptions.get(kind, {})
+                if not isinstance(values, dict):
+                    continue
+                for position, description in values.items():
+                    try:
+                        position = tuple(int(value) for value in position.split(","))
+                    except (AttributeError, TypeError, ValueError):
+                        continue
+                    if len(position) == 3 and isinstance(description, str) and description.strip():
+                        descriptions[kind][position] = description.strip()
+        self.key_descriptions = descriptions
 
         # restore keymap
         for l, layer in enumerate(data["layout"]):

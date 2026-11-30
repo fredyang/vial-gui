@@ -482,17 +482,27 @@ class KeyboardWidget(QWidget):
         padding_y = 4
         offset = 12
         metrics = qp.fontMetrics()
+
+        # Use the natural width when it fits, then wrap to the available
+        # keyboard width. QFontMetrics.horizontalAdvance() does not account
+        # for newlines, which previously produced a one-line-high tooltip and
+        # clipped all remaining text.
+        available_width = max(1, self.width - 2 * (offset + padding_x))
+        natural_width = max(metrics.horizontalAdvance(line) for line in text.split("\n"))
+        content_width = min(natural_width, available_width)
+        text_flags = Qt.AlignLeft | Qt.AlignTop | Qt.TextWordWrap | Qt.TextWrapAnywhere
+        text_rect = metrics.boundingRect(QRect(0, 0, content_width, 10000), text_flags, text)
         tooltip_rect = QRect(
             self.hover_pos.x() + offset,
             self.hover_pos.y() + offset,
-            metrics.horizontalAdvance(text) + 2 * padding_x,
-            metrics.height() + 2 * padding_y,
+            text_rect.width() + 2 * padding_x,
+            text_rect.height() + 2 * padding_y,
         )
 
         if tooltip_rect.right() > self.width:
-            tooltip_rect.moveRight(self.hover_pos.x() - offset)
+            tooltip_rect.moveRight(min(self.width, self.hover_pos.x() - offset))
         if tooltip_rect.bottom() > self.height:
-            tooltip_rect.moveBottom(self.hover_pos.y() - offset)
+            tooltip_rect.moveBottom(min(self.height, self.hover_pos.y() - offset))
         if tooltip_rect.left() < 0:
             tooltip_rect.moveLeft(0)
         if tooltip_rect.top() < 0:
@@ -503,7 +513,7 @@ class KeyboardWidget(QWidget):
         qp.drawRoundedRect(tooltip_rect, 3, 3)
         qp.drawText(
             tooltip_rect.adjusted(padding_x, padding_y, -padding_x, -padding_y),
-            Qt.AlignLeft | Qt.AlignVCenter,
+            text_flags,
             text,
         )
 

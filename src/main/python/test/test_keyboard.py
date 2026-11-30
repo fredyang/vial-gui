@@ -182,6 +182,27 @@ class TestKeyboard(unittest.TestCase):
         self.assertEqual(data["uid"], "6409104816475840257")
         dev.finish()
 
+    def test_key_descriptions_save_restore(self):
+        """Tests optional per-position descriptions in saved layouts."""
+
+        kb, dev = self.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        kb.key_descriptions["matrix"][(1, 1, 0)] = "Capture selected area to clipboard in macOS"
+        data = kb.save_layout()
+        saved = json.loads(data.decode("utf-8"))
+        self.assertEqual(
+            saved["key_descriptions"]["matrix"]["1,1,0"],
+            "Capture selected area to clipboard in macOS"
+        )
+        dev.finish()
+
+        kb, dev = self.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        kb.restore_layout(data)
+        self.assertEqual(
+            kb.key_descriptions["matrix"][(1, 1, 0)],
+            "Capture selected area to clipboard in macOS"
+        )
+        dev.finish()
+
     def test_encoder_simple(self):
         """ Tests that we try to retrieve encoder layout """
 

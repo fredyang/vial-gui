@@ -158,14 +158,32 @@ class KeymapEditor(BasicEditor):
             kc = Keycode.find_inner_keycode(current_code)
             current_code = kc.qmk_id
 
-        self.dlg = AnyKeycodeDialog(current_code)
+        description = self.description_for_widget(self.container.active_key)
+        self.dlg = AnyKeycodeDialog(current_code, description)
         self.dlg.finished.connect(self.on_dlg_finished)
         self.dlg.setModal(True)
         self.dlg.show()
 
     def on_dlg_finished(self, res):
         if res > 0:
+            self.set_description(self.container.active_key, self.dlg.description)
             self.on_keycode_changed(self.dlg.value)
+
+    def description_position_for_widget(self, widget):
+        if widget.desc.row is not None:
+            return "matrix", (self.current_layer, widget.desc.row, widget.desc.col)
+        return "encoder", (self.current_layer, widget.desc.encoder_idx, int(widget.desc.encoder_dir))
+
+    def description_for_widget(self, widget):
+        kind, position = self.description_position_for_widget(widget)
+        return self.keyboard.key_descriptions[kind].get(position, "")
+
+    def set_description(self, widget, description):
+        kind, position = self.description_position_for_widget(widget)
+        if description:
+            self.keyboard.key_descriptions[kind][position] = description
+        else:
+            self.keyboard.key_descriptions[kind].pop(position, None)
 
     def code_for_widget(self, widget):
         if widget.desc.row is not None:
@@ -185,7 +203,7 @@ class KeymapEditor(BasicEditor):
 
         for widget in self.container.widgets:
             code = self.code_for_widget(widget)
-            KeycodeDisplay.display_keycode(widget, code)
+            KeycodeDisplay.display_keycode(widget, code, self.description_for_widget(widget))
         self.container.update()
         self.container.updateGeometry()
 

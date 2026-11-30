@@ -67,7 +67,7 @@ class Keycode:
         """
         Finds inner keycode, i.e. if it is masked like 0x5F12, just return the 0x12 portion
         """
-        if cls.is_mask(qmk_id):
+        while cls.is_mask(qmk_id):
             qmk_id = qmk_id[qmk_id.find("(")+1:-1]
         return cls.find(qmk_id)
 
@@ -89,6 +89,18 @@ class Keycode:
 
     @classmethod
     def label(cls, qmk_id):
+        nested = qmk_id
+        modifier_labels = []
+        while cls.is_mask(nested):
+            outer_id = nested[:nested.find("(")]
+            outer = cls.find(outer_id)
+            if outer is None:
+                break
+            modifier_labels.append(outer.label.split("\n")[0])
+            nested = nested[nested.find("(")+1:-1]
+        if len(modifier_labels) > 1:
+            return "+".join(modifier_labels)
+
         keycode = cls.find_outer_keycode(qmk_id)
         if keycode is None:
             return qmk_id
@@ -99,7 +111,7 @@ class Keycode:
         keycode = cls.find_outer_keycode(qmk_id)
         if keycode is None:
             return None
-        tooltip = keycode.qmk_id
+        tooltip = qmk_id
         if keycode.tooltip:
             tooltip = "{}: {}".format(tooltip, keycode.tooltip)
         return tooltip
@@ -121,6 +133,24 @@ class Keycode:
             inner = RAWCODES_MAP.get(code & 0x00FF)
             if outer is not None and inner is not None:
                 return outer.qmk_id.replace("kc", inner.qmk_id)
+
+        # QK_MODS encodes one or more modifiers in the high byte and a basic
+        # keycode in the low byte. Some valid combinations do not have a
+        # dedicated QMK alias, so express them by nesting known modifiers.
+        if 0x0100 <= code <= 0x1FFF:
+            modifiers = code & 0x1F00
+            side = modifiers & 0x1000
+            modifier_bits = modifiers & 0x0F00
+            for bit in (0x0100, 0x0200, 0x0400, 0x0800):
+                if modifier_bits & bit:
+                    outer = RAWCODES_MAP.get(side | bit)
+                    if outer is None:
+                        continue
+                    remaining = modifier_bits & ~bit
+                    inner_code = (side | remaining | (code & 0x00FF)) if remaining else (code & 0x00FF)
+                    inner = cls.serialize(inner_code)
+                    if not inner.startswith("0x"):
+                        return outer.qmk_id.replace("kc", inner)
         return hex(code)
 
     @classmethod

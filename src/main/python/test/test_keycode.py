@@ -52,3 +52,12 @@ class TestKeycode(unittest.TestCase):
         self.assertEqual(Keycode.deserialize("KC_LAUNCHPAD"), 0x00C2)
         self.assertEqual(Keycode.tooltip("KC_MCTL"), "KC_MCTL: Mission Control in macOS")
         self.assertEqual(Keycode.tooltip("KC_LPAD"), "KC_LPAD: Launchpad in macOS")
+
+    def test_nested_modified_keycode_v6(self):
+        recreate_keyboard_keycodes(FakeKeyboard(6))
+        keycode = Keycode.serialize(0x0B21)
+        self.assertEqual(keycode, "LCTL(SGUI(KC_4))")
+        self.assertEqual(Keycode.deserialize(keycode), 0x0B21)
+        self.assertEqual(Keycode.label(keycode), "LCtl+LSG")
+        self.assertEqual(Keycode.tooltip(keycode), "LCTL(SGUI(KC_4))")
+        self.assertEqual(Keycode.find_inner_keycode(keycode).qmk_id, "KC_4")

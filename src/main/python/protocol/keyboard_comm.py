@@ -369,7 +369,10 @@ class Keyboard(ProtocolMacro, ProtocolDynamic, ProtocolTapDance, ProtocolCombo, 
     def save_layout(self):
         """ Serializes current layout to a binary """
 
-        data = {"version": 1, "uid": self.keyboard_id}
+        # A Vial UID is an unsigned 64-bit value, which cannot always be
+        # represented exactly by JavaScript's Number type. Store it as text so
+        # browser JSON formatters cannot silently round it.
+        data = {"version": 1, "uid": str(self.keyboard_id)}
 
         layout = []
         for l in range(self.layers):

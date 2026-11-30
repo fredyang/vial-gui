@@ -134,7 +134,13 @@ class KeymapEditor(BasicEditor):
         return self.keyboard.save_layout()
 
     def restore_layout(self, data):
-        if json.loads(data.decode("utf-8")).get("uid") != self.keyboard.keyboard_id:
+        saved_uid = json.loads(data.decode("utf-8")).get("uid")
+        try:
+            uid_matches = int(saved_uid) == self.keyboard.keyboard_id
+        except (TypeError, ValueError):
+            uid_matches = False
+
+        if not uid_matches:
             ret = QMessageBox.question(self.widget(), "",
                                        tr("KeymapEditor", "Saved keymap belongs to a different keyboard,"
                                                           " are you sure you want to continue?"),

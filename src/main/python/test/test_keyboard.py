@@ -1,6 +1,7 @@
 import unittest
 import lzma
 import struct
+import json
 
 from keycodes.keycodes import Keycode
 from protocol.keyboard_comm import Keyboard
@@ -169,6 +170,16 @@ class TestKeyboard(unittest.TestCase):
         dev.expect("05010100000A", "")
         kb.restore_layout(data)
         self.assertEqual(kb.layout[(1, 1, 0)], Keycode.serialize(10))
+        dev.finish()
+
+    def test_layout_uid_is_saved_as_string(self):
+        """Tests that 64-bit UIDs survive JavaScript JSON processing."""
+
+        kb, dev = self.prepare_keyboard(LAYOUT_2x2, [[[1, 2], [3, 4]], [[5, 6], [7, 8]]])
+        kb.keyboard_id = 6409104816475840257
+
+        data = json.loads(kb.save_layout().decode("utf-8"))
+        self.assertEqual(data["uid"], "6409104816475840257")
         dev.finish()
 
     def test_encoder_simple(self):
